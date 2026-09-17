@@ -1,13 +1,11 @@
 # repestriant 
-# version 1.02
-# 2/7/26
+# version 1.04c
+# 9/16/26
 
 #todo:
 #      only build markov model when there's new messages to process
 #      styles:
-#           4ch (4ch banned)
-#           tumblr
-#           whisper style
+#           wikipedia photo with caption
 
 import discord
 from collections import defaultdict, Counter
@@ -26,6 +24,11 @@ IMAGEOUTPATH = 'out/'
 
 #allowed channels for repestriant
 CHANNELS = []
+#which channels should have a chance to generate a repestriant message? 
+#    (these are the channels people can "converse" with repestriant)
+CHANNELS_RANDOM = []
+#the chance
+RANDOM_CHANCE = 0.01
 
 TOKEN = 'TOKEN-GOES-HERE'
 
@@ -225,6 +228,7 @@ def make_image(imagepath, type: str = None):
                 draw2 = ImageDraw.Draw(image2)
                 
                 draw2.text((70, 37), "repestriant", font=fontb, anchor='lm', fill=(255,255,255))
+                #draw2.text((139, 14), "@repestriant.handskin.net · " + random_relative_time(), font=font, anchor='lm', fill=(137,154,174))
                 draw2.text((18, 95 + image.height), gen[0], font=font, anchor='la', align='left', spacing=8, fill=(255,255,255))
                 
                 with Image.open(FONTFOLDERPATH + 'tumblricons.png') as imageicons:
@@ -249,13 +253,48 @@ async def on_ready():
 
 @client.event
 async def on_message(message):
+
+    if message.channel.id not in CHANNELS:
+        if message.channel.id not in CHANNELS_RANDOM:
+            return
+
     if message.author == client.user:
         return
         
     if message.author.id in BANNED_IDS:
         return
     
-    if message.channel.id not in CHANNELS:
+    #control repestriant's "chatting" behavior
+    if message.channel.id in CHANNELS_RANDOM:
+        #pinging and replying
+        #    if repestriant gets a reply (only works if its a relatively recent message (is cached))
+        if message.reference != None:
+            if message.reference.cached_message.author == client.user:
+                async with message.channel.typing():
+                    try:
+                        gen = markov_build_and_gen(1)
+                        await message.channel.send('\n'.join(gen) ,reference=message, mention_author=True)
+                    except:
+                        await message.add_reaction('⏳')
+                return
+            
+        if client.user in message.mentions:
+            async with message.channel.typing():
+                try:
+                    gen = markov_build_and_gen(1)
+                    await message.channel.send('\n'.join(gen) ,reference=message, mention_author=True)
+                except:
+                    await message.add_reaction('⏳')
+            return
+        
+        #random chance
+        if (random.random() < RANDOM_CHANCE):
+            async with message.channel.typing():
+                try:
+                    gen = markov_build_and_gen(1)
+                    await message.channel.send('\n'.join(gen))
+                except:
+                    await message.add_reaction('⏳')
         return
 
     if not re.search(r'^r!|^.!',message.content):
